@@ -14,13 +14,16 @@
 <div class="shade" aria-hidden="true"></div>
 <header>
   <a class="brand" href="./" aria-label="Quadruped Pilot Lab 시작 화면"><span class="mark"></span><span>QUADRUPED<br>PILOT LAB</span></a>
-  <div class="range"><span></span> NIGHT SNOWFIELD</div>
+  <div class="range"><span aria-hidden="true"></span><b id="sector-name">출발 설원</b><small id="route-next">전방 · 병영 참호</small></div>
   <div class="switches"><button id="view" type="button" aria-pressed="false">3인칭 <kbd>V</kbd></button><button id="light" type="button" aria-pressed="true">조명 켜짐 <kbd>T</kbd></button><button id="sound" type="button" aria-pressed="true">음향 켜짐</button><button id="pause" type="button" hidden>일시정지</button></div>
 </header>
 <section id="start-panel" class="intro">
   <p class="eyebrow"><span></span> QP–04 / MOBILITY TEST</p>
   <h1>Quadruped<br><em>Pilot Lab</em></h1>
-  <p class="brief">야간 설원에서 네 다리의 접지와 서스펜션을 살펴보고, 속도와 다리 출력을 조절하며 주행과 점프를 시험합니다.</p>
+  <p class="brief">야간 설원에서 병영 참호와 민간인 정착지를 지나 광산 갱도까지 주행하며 접지와 다리 출력을 시험합니다.</p>
+  <label class="departure">출발 지점
+    <select id="departure"><option value="0">출발 설원</option><option value="1">병영 참호</option><option value="2">민간인 정착지</option><option value="3">광산 갱도 입구</option></select>
+  </label>
   <button id="begin" type="button">Begin Piloting <span aria-hidden="true">◆</span></button>
 </section>
 <aside id="instruments" class="instruments" aria-label="기체 계기판">
