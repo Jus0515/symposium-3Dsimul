@@ -25,7 +25,7 @@ const color=hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 const coat=color("8d9faa"),upper=color("b0bcc2"),rim=color("657986"),steel=color("4b616c"),black=color("262f36"),rubber=color("172229");
 const zinc=color("9caeb3"),bronze=color("9e6940"),accent=color("c48449"),white=color("d8e3e8"),cyan=color("7dc9db"),red=color("fa8360");
 
-class Mesh{
+export class Mesh{
   constructor(){this.data=[]}
   face(p,c,m=0,normals=null,wear=0){
     const n=unit(cross(sub(p[1],p[0]),sub(p[2],p[0])));
