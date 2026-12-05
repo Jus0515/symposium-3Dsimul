@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a111b">
+<title>Quadruped Pilot Lab</title>
+<link rel="stylesheet" href="lab.css">
+<script type="module" src="pilot.js"></script>
+</head>
+<body>
+<main>
+<canvas id="scene" aria-label="눈 내리는 야간 시험장과 4족 메크"></canvas>
+<div class="shade" aria-hidden="true"></div>
+<header>
+  <a class="brand" href="./" aria-label="Quadruped Pilot Lab 시작 화면"><span class="mark"></span><span>QUADRUPED<br>PILOT LAB</span></a>
+  <div class="range"><span></span> NIGHT SNOWFIELD</div>
+  <div class="switches"><button id="view" type="button" aria-pressed="false">3인칭 <kbd>V</kbd></button><button id="light" type="button" aria-pressed="true">조명 켜짐 <kbd>T</kbd></button><button id="sound" type="button" aria-pressed="true">음향 켜짐</button><button id="pause" type="button" hidden>일시정지</button></div>
+</header>
+<section id="start-panel" class="intro">
+  <p class="eyebrow"><span></span> QP–04 / MOBILITY TEST</p>
+  <h1>Quadruped<br><em>Pilot Lab</em></h1>
+  <p class="brief">야간 설원에서 네 다리의 접지와 서스펜션을 살펴보고, 속도와 다리 출력을 조절하며 주행과 점프를 시험합니다.</p>
+  <button id="begin" type="button">Begin Piloting <span aria-hidden="true">◆</span></button>
+</section>
+<aside id="instruments" class="instruments" aria-label="기체 계기판">
+  <div class="unit"><b>QP–04</b><small id="state">STANDBY</small></div>
+  <section class="gauge">
+    <span>주행 속도</span><div><strong id="speed">0.0</strong> <small>km/h</small></div>
+    <div class="track"><i id="speed-bar"></i></div><div class="setting"><button type="button" data-key="KeyL" aria-label="속도 설정 내리기">L −</button><span>속도 설정 <b id="drive">70%</b></span><button type="button" data-key="KeyO" aria-label="속도 설정 올리기">O +</button></div>
+  </section>
+  <section class="gauge">
+    <span>다리 출력</span><div><strong id="power">0</strong> <small>%</small></div>
+    <div class="track amber"><i id="power-bar"></i></div><div class="setting"><button type="button" data-key="KeyK" aria-label="다리 출력 내리기">K −</button><span>최고 속도 <b id="limit">—</b></span><button type="button" data-key="KeyI" aria-label="다리 출력 올리기">I +</button></div>
+  </section>
+  <div class="grounded" aria-label="다리별 접지"><div><span>접지</span><b id="height">0.0 m</b></div><div class="feet"><span id="fl">FL</span><span id="fr">FR</span><span id="rl">RL</span><span id="rr">RR</span></div></div>
+</aside>
+<footer>
+  <div><kbd>WASD</kbd> 이동 <kbd>마우스</kbd> 시선 <kbd>Space</kbd> 점프 <kbd>V</kbd> 시점</div>
+  <div class="help"><kbd>O / L</kbd> 속도 <kbd>I / K</kbd> 출력 <kbd>T</kbd> 조명</div>
+  <div class="version">PROCEDURAL MOTION SIMULATION</div>
+</footer>
+<div id="cockpit" class="cockpit" aria-hidden="true" hidden><i></i><span>OPTICAL FEED</span></div>
+<div class="touch" id="touch" hidden><button data-key="KeyW">전진</button><div><button data-key="KeyA">좌</button><button data-key="KeyS">후진</button><button data-key="KeyD">우</button></div><button data-key="Space">점프</button></div>
+<p id="failure" role="status" hidden>3D 시험장을 열 수 없습니다. WebGL 2를 지원하는 브라우저에서 다시 시도해 주세요.</p>
+</main>
+</body>
+</html>
