@@ -11,3 +11,11 @@ footer{bottom:0;border-top:1px solid var(--line);font-size:.78rem;color:#c2cfda;
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .brief{word-break:keep-all}.cockpit{z-index:1}.cockpit i{opacity:.76}
+
+
+.range b{font-weight:660;color:#e0e9ed;letter-spacing:.08em}
+.range small{margin-left:.9rem;color:#adbdc9;font-size:.7rem;letter-spacing:.035em}
+.departure{display:flex;width:min(100%,20rem);align-items:center;justify-content:space-between;gap:.8rem;color:#c3d3df;font-size:.84rem;margin:0 0 .75rem}
+.departure select{font:inherit;padding:.45rem .6rem;background:#111c29d6;color:var(--ink);border:1px solid var(--line);border-radius:0}
+@media(max-width:800px){.range{display:flex;align-items:baseline;gap:.15rem}.range small{display:none}}
+@media(max-width:540px){.range{position:absolute;top:3.1rem;left:.85rem;background:#101b27e6;padding:.24rem .4rem}.range b{font-size:.63rem}.departure{width:12rem}}
