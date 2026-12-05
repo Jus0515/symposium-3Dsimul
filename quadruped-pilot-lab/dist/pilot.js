@@ -2,10 +2,12 @@ import {clamp,mix,add,sub,mul,unit,cross,axes,local,buildMachine} from "./machin
 import {newMotion,speedLimit,requestJump,advance,assemble} from "./motion.js";
 import {createField} from "./field.js";
 import {mechAudio} from "./sound.js";
+import {groundHeight,obstruction,checkpoints,routeAt,buildTerrain} from "./terrain.js";
 
 const $=id=>document.getElementById(id);
 const canvas=$("scene"),mobile=matchMedia("(pointer:coarse)").matches,reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const m=newMotion(),audio=mechAudio(),keys=new Set();
+const audio=mechAudio(),keys=new Set();
+let m=newMotion();
 let active=false,first=false,lamps=true,started=false,pressed=null,point=null,look={yaw:0,pitch:0},cam=null;
 let renderer,previous=0,clock=0,uiAt=0;
 const flightMode=()=>m.fly?"AIRBORNE":m.charge?"LOADING":m.landing>.26?"TOUCHDOWN":active?"PILOTING":started?"PAUSED":"STANDBY";
@@ -26,6 +28,11 @@ function lock(){
 }
 function begin(){
   if(!renderer)return;
+  if(!started){
+    const stop=checkpoints[Number($("departure").value)]||checkpoints[0];
+    m=newMotion(stop.z);
+    $("departure").closest("label").hidden=true;
+  }
   started=true;active=true;cam=null;
   document.body.classList.add("piloting");
   $("start-panel").hidden=true;$("pause").hidden=false;$("touch").hidden=!mobile;
@@ -60,6 +67,9 @@ function command(key,repeat=false){
 }
 function updatePanel(){
   const speed=Math.hypot(m.vx,m.vz)*3.6,top=speedLimit(m)*3.6;
+  const here=routeAt(m.z),next=checkpoints[checkpoints.indexOf(here)+1];
+  $("sector-name").textContent=here.name;
+  $("route-next").textContent=next?next.name+" · "+Math.max(0,Math.round(next.arrival-m.z))+" m":"갱도 끝까지 "+Math.max(0,Math.round(229-m.z))+" m";
   $("state").textContent=flightMode();$("speed").textContent=speed.toFixed(1);
   $("drive").textContent=Math.round(m.drive*100)+"%";$("limit").textContent=top.toFixed(1)+" km/h";
   $("power").textContent=Math.round(m.power*100);$("height").textContent=m.lift.toFixed(1)+" m";
@@ -84,11 +94,20 @@ function desiredCamera(body,dt){
     target={eye,axes:axes(look.yaw,look.pitch+m.pitch*(reduced?.16:.80),m.roll*(reduced?.14:.86)),fov:narrow?.84:.69};
   }else{
     const follow=look.yaw,dist=narrow?8.55:7.0;
-    const y=3.10+look.pitch*2.9+m.lift*.38;
+    const y=3.10+look.pitch*2.9+m.surface+m.lift*.38;
     const behind=[m.x-Math.sin(follow)*dist+Math.cos(follow)*2.44,y,m.z-Math.cos(follow)*dist-Math.sin(follow)*2.44];
     const aimAt=add(body.at,[Math.sin(follow)*.48,-.62+look.pitch*.58,Math.cos(follow)*.48]);
-    if(reduced)aimAt[1]=1.16+m.lift;
-    target=lookAt(behind,aimAt,narrow?.79:.63);
+    if(reduced)aimAt[1]=1.16+m.surface+m.lift;
+    let eye=behind;
+    for(let i=1;i<=12;i++){
+      const t=i/12,p=aimAt.map((v,j)=>mix(v,behind[j],t));
+      if(p[1]<groundHeight(p[0],p[2])+.35||obstruction(p[0],p[1],p[2],.22)){
+        const clear=Math.max(.21,(i-1.4)/12);
+        eye=aimAt.map((v,j)=>mix(v,behind[j],clear));break;
+      }
+    }
+    eye[1]=Math.max(eye[1],groundHeight(eye[0],eye[2])+.48);
+    target=lookAt(eye,aimAt,narrow?.79:.63);
   }
   if(first&&active||!cam){cam=target;return cam}
   const damp=1-Math.exp(-dt*(started?8:4));
@@ -163,7 +182,7 @@ for(const b of document.querySelectorAll("[data-key]")){
   }else b.onclick=()=>{command(key);b.blur()};
 }
 try{
-  renderer=createField(canvas,buildMachine());
+  renderer=createField(canvas,buildMachine(),buildTerrain());
   updatePanel();requestAnimationFrame(frame);
 }catch(error){
   console.error(error);$("failure").hidden=false;$("begin").disabled=true;
