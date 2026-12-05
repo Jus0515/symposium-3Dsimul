@@ -1,42 +1,44 @@
 using UnityEngine;
 
 /// <summary>
-/// DC motor specification. Identical for every mech (controlled variable).
-/// Linear DC motor model: I = (V - Ke*w) / R,  tau = Kt * I   (Kt = Ke in SI units)
+/// DC motor model (same motor for every trial).
+///   current      I   = (V - Ke * w_motor) / R
+///   motor torque τm  = Kt * I
+/// Straight-line torque-speed curve: full torque when stopped, zero torque at free speed.
 /// </summary>
 [System.Serializable]
 public class MotorSpec
 {
-    public float voltage = 24f;          // V   supply voltage
-    public float torqueConstant = 0.04f; // N*m/A  (= back-EMF constant V*s/rad)
-    public float resistance = 3f;        // Ohm armature resistance
-    public float gearEfficiency = 0.8f;  // eta  transmission efficiency
+    public float voltage = 12f;          // V
+    public float torqueConstant = 0.04f; // N·m/A  (= back-EMF constant V·s/rad)
+    public float resistance = 4f;        // Ω
+    public float gearEfficiency = 0.8f;  // η
 
-    public float FreeSpeed => voltage / torqueConstant;        // rad/s at the motor shaft (no load)
+    public float FreeSpeed => voltage / torqueConstant;        // rad/s at the motor shaft
     public float StallCurrent => voltage / resistance;         // A
-    public float StallTorque => torqueConstant * StallCurrent; // N*m at the motor shaft
+    public float StallTorque => torqueConstant * StallCurrent; // N·m at the motor shaft
 }
 
 public struct MotorState
 {
-    public float motorSpeed;      // rad/s at motor shaft
+    public float motorSpeed;      // rad/s at the motor shaft
     public float current;         // A
-    public float motorTorque;     // N*m at motor shaft
-    public float outputTorque;    // N*m after the gearbox
-    public float electricalPower; // W drawn from the battery (>= 0)
+    public float motorTorque;     // N·m at the motor shaft
+    public float outputTorque;    // N·m after the gearbox (at the leg)
+    public float electricalPower; // W taken from the battery (never negative here)
 }
 
 /// <summary>
-/// Gear rule from the research plan (controlled "gear ratio rule"):
-///   w_out   = w_in / n            ->  motor speed = n * output speed
-///   tau_out = eta * n * tau_in
+/// Gear rule from the research plan:
+///   ω_out = ω_in / n        →  motor speed = n × leg speed
+///   τ_out = η × n × τ_in
 /// </summary>
 public static class GearedMotor
 {
-    public static MotorState Evaluate(MotorSpec spec, float gearRatio, float outputSpeed, float throttle)
+    public static MotorState Evaluate(MotorSpec spec, float gearRatio, float legSpeed, float throttle)
     {
         MotorState s;
-        s.motorSpeed = outputSpeed * gearRatio;
+        s.motorSpeed = legSpeed * gearRatio;
         float v = spec.voltage * Mathf.Clamp(throttle, -1f, 1f);
         float i = (v - spec.torqueConstant * s.motorSpeed) / spec.resistance;
         s.current = Mathf.Clamp(i, -spec.StallCurrent, spec.StallCurrent);
@@ -46,9 +48,9 @@ public static class GearedMotor
         return s;
     }
 
-    /// Theoretical output free speed (rad/s) for a gear ratio.
-    public static float OutputFreeSpeed(MotorSpec spec, float n) => spec.FreeSpeed / n;
+    /// Leg speed with no load (rad/s) for gear ratio n.
+    public static float LegFreeSpeed(MotorSpec spec, float n) => spec.FreeSpeed / n;
 
-    /// Theoretical output stall torque (N*m) for a gear ratio.
-    public static float OutputStallTorque(MotorSpec spec, float n) => spec.gearEfficiency * n * spec.StallTorque;
+    /// Leg torque when stalled (N·m) for gear ratio n.
+    public static float LegStallTorque(MotorSpec spec, float n) => spec.gearEfficiency * n * spec.StallTorque;
 }
