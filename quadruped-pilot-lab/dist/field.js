@@ -1,4 +1,4 @@
-import {add,sub,mul,dot,cross,unit,identity} from "./machine.js";
+import {add,mul,cross,unit,identity} from "./machine.js";
 
 const moon=unit([-.42,.68,.54]);
 const lightForward=mul(moon,-1),lightRight=unit(cross([0,1,0],lightForward)),lightUp=cross(lightForward,lightRight);
@@ -63,6 +63,7 @@ const fragment=`#version 300 es
 precision highp float;
 uniform vec3 eye,moon,shadowCenter,beamDir,beamA,beamB;
 uniform vec3 feet[4];
+uniform vec4 siteLights[8];
 uniform vec4 tracks[24];
 uniform mat3 shadowAxes;
 uniform sampler2D shadowMap;
@@ -95,7 +96,17 @@ void main(){
   float shadow=sunShadow(P,n);
   vec3 base=paint,lit;
   float points=lamps*(headlight(beamA,P,n)+headlight(beamB,P,n));
-  if(kind>4.5){
+  float cave=smoothstep(145.,156.,P.z)*(1.-smoothstep(230.,234.,P.z))*(1.-smoothstep(6.3,10.5,abs(P.x)));
+  float ambient=1.-cave*.75;
+  float localLight=0.;
+  for(int i=0;i<8;i++){
+    vec4 l=siteLights[i];
+    vec3 d=l.xyz-P;
+    float r=dot(d,d);
+    if(l.w>0.&&r<275.)localLight+=l.w*(.21+.79*max(0.,dot(n,normalize(d+vec3(.0001)))))/(1.+r*.42)*(1.-smoothstep(153.,272.,r));
+  }
+  vec3 lightColor=vec3(1.,.64,.37)*localLight;
+  if(kind>4.5&&kind<5.5){
     vec2 uv=P.xz;
     float accum=noise(uv*.39)*.7+noise(vec2(uv.x*.63,uv.y*.17))*.30;
     float drift=noise(vec2(uv.x*.98+uv.y*.69,uv.y*.25))*nearDetail;
@@ -116,9 +127,15 @@ void main(){
     }
     float under=exp(-dot((P-shadowCenter).xz,(P-shadowCenter).xz)*.16)*max(.06,1.-max(0.,shadowCenter.y-2.)*.36);
     vec3 snow=mix(vec3(.31,.39,.49),vec3(.54,.62,.70),accum)+vec3(drift*.037);
-    snow*=1.-pressure*.31+((crystal-.5)*.14)*nearDetail;
+    float route=(1.-smoothstep(3.7,5.2,abs(P.x)))*smoothstep(10.,20.,P.z);
+    float ruts=(1.-smoothstep(.21,.40,abs(abs(P.x)-1.85)))*route;
+    snow*=1.-pressure*.31+((crystal-.5)*.14)*nearDetail-route*.07-ruts*.075;
+    snow=mix(snow,vec3(.21,.23,.25)*(1.+drift*.25),cave*.61);
+    float iceLine=smoothstep(.74,.90,noise(uv*1.2+crystal*.07))*route*cave;
+    snow+=vec3(.057,.064,.066)*iceLine;
     lit=snow*(vec3(.17,.23,.32)+vec3(.30,.40,.55)*shadow*.49)*(1.-contact*.43-under*.23);
-    lit+=snow*points*vec3(.93,.88,.65)*.85;
+    lit*=ambient;
+    lit+=snow*(points*vec3(.93,.88,.65)*.85+lightColor);
     lit+=vec3(.22,.37,.53)*pow(smoothstep(.78,.98,crystal),7.)*nearDetail*key*.16;
   }else{
     vec2 uv=abs(n.y)>.56?objectPoint.xz:abs(n.z)>.59?objectPoint.xy:objectPoint.zy;
@@ -133,12 +150,19 @@ void main(){
     float spec=pow(max(0.,dot(n,halfway)),kind<1.5?46.:13.)*r;
     lit=base*(vec3(.18,.26,.36)+vec3(.88,.98,1.16)*key*.69*(.28+.72*shadow));
     lit+=vec3(.37,.57,.79)*rim*r*.34+spec*shadow*vec3(.89,.98,1.15)+base*points*.54;
+    if(kind>5.5){
+      float coarse=noise(P.xz*.61+P.y*.48)*.66+noise(uv*5.3)*.34;
+      float striation=noise(vec2(uv.x*3.4+uv.y*1.52,uv.y*17.7));
+      float textureScale=kind<6.5?(.73+coarse*.52+grain*.073):(.72+striation*.22+coarse*.24);
+      lit=base*textureScale*(vec3(.21,.25,.31)+vec3(.58,.65,.74)*key*(.38+.62*shadow));
+    }
+    lit=lit*ambient+base*(lightColor+points*.48);
     if(kind>2.5&&kind<3.5)lit+=base*mix(.012,1.90,lamps);
-    if(kind>3.5)lit+=base*.58;
+    if(kind>3.5&&kind<4.5)lit+=base*.87;
   }
   float dist=distance(eye,P);
   float fog=1.-exp(-dist*mix(.009,.019,smoothstep(0.,210.,dist)));
-  vec3 haze=vec3(.071,.106,.160);
+  vec3 haze=mix(vec3(.071,.106,.160),vec3(.017,.023,.033),cave*.88);
   outColor=vec4(tone(mix(lit,haze,fog)),1.);
 }`;
 const flakeVertex=`#version 300 es
@@ -159,7 +183,8 @@ void main(){
   vec3 v=transpose(camera)*(p-eye);
   gl_Position=vec4(v.xy*lens,v.z*1.00032-.12,v.z);
   gl_PointSize=clamp(scale*mix(3.5,21.,f(i+.19))/(max(.4,v.z)+.5),1.,6.0);
-  opacity=clamp(v.z*.65,0.,1.)*(1.-smoothstep(14.,33.,v.z))*mix(.32,.90,f(i+.71));
+  float roof=smoothstep(145.,153.,p.z)*(1.-smoothstep(231.,235.,p.z))*(1.-smoothstep(6.4,11.,abs(p.x)));
+  opacity=(1.-roof)*clamp(v.z*.65,0.,1.)*(1.-smoothstep(14.,33.,v.z))*mix(.32,.90,f(i+.71));
   vec3 ray=p-beamA;
   warm=lamps*smoothstep(.90,.982,dot(normalize(ray),beamDir))*(1.-smoothstep(4.,17.,length(ray)));
 }`;
@@ -199,15 +224,15 @@ function meshBuffer(gl,data){
   return {vao,count:data.length/11};
 }
 
-export function createField(canvas,models){
+export function createField(canvas,models,world){
   const gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});
   if(!gl)throw new Error("WebGL 2 is unavailable");
   const scene=program(gl,vertex,fragment),depth=program(gl,depthVertex,"#version 300 es\nvoid main(){}");
   const background=program(gl,fullscreen,sky),weather=program(gl,flakeVertex,flakeFragment);
   const empty=gl.createVertexArray();
-  const buffers=Object.fromEntries(Object.entries(models).map(([k,v])=>[k,meshBuffer(gl,v.data)]));
+  const buffers=Object.fromEntries(Object.entries({...models,...world.meshes}).map(([k,v])=>[k,meshBuffer(gl,v.data)]));
   const floor=[];
-  for(const [x,z] of [[-360,-360],[-360,360],[360,360],[-360,-360],[360,360],[360,-360]])floor.push(x,0,z,0,1,0,1,1,1,5,0);
+  for(const [x,z] of [[-360,-360],[-360,360],[360,360],[-360,-360],[360,360],[360,-360]])floor.push(x,-3.32,z,0,1,0,1,1,1,5,0);
   buffers.floor=meshBuffer(gl,floor);
 
   const size=1024,depthTexture=gl.createTexture(),depthTarget=gl.createFramebuffer();
@@ -219,7 +244,7 @@ export function createField(canvas,models){
   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("Shadow framebuffer is unavailable");
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  const footprints=new Float32Array(96);
+  const footprints=new Float32Array(96),pointLights=new Float32Array(32);
 
   function render(cam,poses,body,points,tracks,clock,first,lamps){
     const aspect=canvas.width/canvas.height,lens=[1/(cam.fov*aspect),1/cam.fov];
@@ -235,6 +260,9 @@ export function createField(canvas,models){
     let u=pass(depth);
     gl.uniform3fv(u.shadowCenter,focus);gl.uniformMatrix3fv(u.shadowAxes,false,lightingAxes);
     for(const m of poses)draw(u,m);
+    const stationary={at:[0,0,0],axes:identity};
+    draw(u,{...stationary,mesh:"terrain"});
+    for(const o of world.scenery)if(focus[2]>o.min-15&&focus[2]<o.max+15)draw(u,{...stationary,mesh:o.mesh});
 
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -250,10 +278,16 @@ export function createField(canvas,models){
     gl.uniform3fv(u.beamDir,beamDir);gl.uniform3fv(u.beamA,sourceA);gl.uniform3fv(u.beamB,sourceB);gl.uniform1f(u.lamps,Number(lamps));
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,depthTexture);gl.uniform1i(u.shadowMap,0);
     gl.uniform3fv(u.feet,points.flat());
+    pointLights.fill(0);
+    world.lights.map(l=>({l,d:(l[0]-cam.eye[0])**2+(l[1]-cam.eye[1])**2+(l[2]-cam.eye[2])**2}))
+      .filter(o=>o.d<980).sort((a,b)=>a.d-b.d).slice(0,8).forEach(({l},i)=>pointLights.set(l,i*4));
+    gl.uniform4fv(u.siteLights,pointLights);
     footprints.fill(0);
     tracks.forEach((t,i)=>footprints.set([t.x,t.z,t.yaw,Math.min(1,(t.expires-clock)*.48)],i*4));
     gl.uniform4fv(u.tracks,footprints);
     draw(u,{mesh:"floor",at:[focus[0],0,focus[2]],axes:identity});
+    draw(u,{...stationary,mesh:"terrain"});
+    for(const o of world.scenery)draw(u,{...stationary,mesh:o.mesh});
     for(const m of poses)if(!first||m.mesh!=="body"&&m.mesh!=="lens")draw(u,m);
     if(first)draw(u,{mesh:"cockpit",at:focus,axes:body.axes});
 
